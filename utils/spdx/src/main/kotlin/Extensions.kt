@@ -86,3 +86,30 @@ fun String.isSpdxExpressionOrNotPresent(): Boolean =
  */
 fun String.toSpdx(strictness: Strictness = Strictness.ALLOW_ANY): SpdxExpression =
     SpdxExpression.parse(this, strictness)
+
+/**
+ * Convert a [String] to an SPDX "idstring" (like license IDs, package IDs, etc.) which may only contain letters,
+ * numbers, ".", and / or "-". If [allowPlusSuffix] is enabled, a "+" (as used in license IDs) is kept as the suffix.
+ */
+fun String.toSpdxId(allowPlusSuffix: Boolean = false): String {
+    val hasPlusSuffix = endsWith('+')
+    val special = listOf('-', '.')
+
+    val converted = fold("") { id, c ->
+        when (c) {
+            // Take allowed chars as-is.
+            in special, in '0'..'9', in 'A'..'Z', in 'a'..'z' -> id + c
+
+            // Replace colons and underscores with dashes, but do not allow consecutive special chars for readability.
+            ':', '_' -> if (id.lastOrNull() !in special) "$id-" else id
+
+            // Replace anything else with dots, but do not allow consecutive special chars for readability.
+            else -> if (id.lastOrNull() !in special) "$id." else id
+        }
+    }
+
+    // Do not allow leading or trailing special chars for readability.
+    val trimmed = converted.trim { it == '-' || it == '.' }
+
+    return trimmed.takeUnless { hasPlusSuffix && allowPlusSuffix } ?: "$trimmed+"
+}
